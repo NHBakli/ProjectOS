@@ -76,6 +76,7 @@ Mis à jour le 2026-11-06.
 | 2026-11-06 | Générateur de PLD, étape 2 : lecture seule de Plane (`--extraire`), JSON sans e-mail ni clé, période par sprints résolue depuis les cycles. 44 tests OK face à un faux Plane. Pas encore lancé sur le vrai Plane. |
 | 2026-11-06 | Générateur de PLD, étape 1 : `scripts/generer-pld.sh` (période par dates ou sprints), config, modèle d'issue « Carte PLD », lecture des fiches stories. 33 tests OK. Lancé sur la vraie config : OK, rien lu ni écrit. |
 | 2026-11-06 | Issues et tickets de test (`Frontend#47`, `Frontend#49`, `Backend#35`) supprimés par l'utilisateur. |
+| 2026-11-20 | Guide générique « ajouter une application au cluster » écrit, avant SonarQube. Ressources mesurées : 8,2 Go de RAM disponibles, `vm.max_map_count` déjà suffisant. |
 | 2026-10-31 | 1ʳᵉ sauvegarde Plane rapatriée (chiffrée). Test de restauration réussi : données identiques (2 utilisateurs, 1 projet, 7 tickets). Aucun fichier joint à ce moment-là. |
 
 ## Bugs corrigés en route

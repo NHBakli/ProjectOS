@@ -40,6 +40,7 @@ Suis les guides dans l'ordre :
 - [Reprendre l'historique ClickUp](docs/07-import-clickup.md) : fait (2026-11-06).
 - [Générer le PLD](docs/08-pld.md) : `./scripts/generer-pld.sh 2` → Word + Excel + rapport de cohérence. [Plan](docs/plan-pld.md).
 - [Console web du VPS](docs/plan-console.md) : plan (supervision + génération du PLD).
+- [Ajouter une application au cluster](docs/guide-nouvelle-app.md) : la recette (chart, values, secrets, playbook, sauvegarde).
 - [AGENTS.md](AGENTS.md) : contexte et règles pour les agents IA (Codex, Claude Code…).
 
 ## Architecture

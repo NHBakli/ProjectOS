@@ -1,7 +1,10 @@
 ---
-# Sauvegarde complète : Plane puis n8n. Les deux arrivent dans ~/projectos-backups/.
+# Sauvegarde complète : Plane, n8n puis SonarQube. Tout arrive dans ~/projectos-backups/.
 - name: Sauvegarder Plane
   ansible.builtin.import_playbook: backup-plane.yml
 
 - name: Sauvegarder n8n
   ansible.builtin.import_playbook: backup-n8n.yml
+
+- name: Sauvegarder SonarQube
+  ansible.builtin.import_playbook: backup-sonarqube.yml

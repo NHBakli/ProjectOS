@@ -1,0 +1,92 @@
+---
+# Seule la base compte : l'index Elasticsearch du volume se reconstruit seul au démarrage.
+- name: Sauvegarder SonarQube sur le poste local (PostgreSQL, chiffré)
+  hosts: k3s_candidates
+  gather_facts: false
+  become: true
+  vars:
+    sonarqube_namespace: sonarqube
+    backup_local_root: "{{ lookup('ansible.builtin.env', 'HOME') }}/projectos-backups"
+    sonarqube_tables: [users, projects]
+    sonarqube_count_sql: >-
+      select count(*) from users; select count(*) from projects;
+  tasks:
+    - name: Exiger la phrase de passe des sauvegardes
+      ansible.builtin.assert:
+        that:
+          - projectos_backup_passphrase | default('') | length >= 32
+        fail_msg: Fournir backup.vault.yml (« scripts/generate-secrets.sh backup »).
+
+    - name: Fixer l'horodatage et le dossier de destination
+      ansible.builtin.set_fact:
+        backup_local_dir: "{{ backup_local_root }}/sonarqube-{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}"
+
+    - name: Compter les données de référence dans PostgreSQL
+      ansible.builtin.command:
+        argv: [/usr/local/bin/k3s, kubectl, -n, "{{ sonarqube_namespace }}", exec, sonarqube-postgres-0, --,
+               psql, -U, sonarqube, -d, sonarqube, -Atc, "{{ sonarqube_count_sql }}"]
+      register: backup_pg_counts
+      changed_when: false
+
+    - name: Produire, chiffrer et rapatrier la sauvegarde
+      block:
+        - name: Créer un dossier temporaire protégé sur le VPS
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: projectos-backup-
+          register: backup_tmp
+
+        # Redirection binaire : seul shell le permet sans outil dans le conteneur.
+        - name: Exporter la base PostgreSQL (pg_dump, format custom)
+          ansible.builtin.shell:
+            cmd: >-
+              /usr/local/bin/k3s kubectl -n {{ sonarqube_namespace }} exec sonarqube-postgres-0 --
+              pg_dump -U sonarqube -d sonarqube -Fc > {{ backup_tmp.path }}/sonarqube-postgres.dump
+          changed_when: true
+
+        - name: Écrire le manifeste de la sauvegarde
+          ansible.builtin.copy:
+            dest: "{{ backup_tmp.path }}/manifest.json"
+            mode: '0600'
+            content: >-
+              {{ {'created_utc': backup_local_dir | basename | regex_replace('^sonarqube-', ''),
+                  'sonarqube_chart': '2026.5.1004',
+                  'counts': dict(sonarqube_tables
+                                 | zip(backup_pg_counts.stdout_lines | map('int')))} | to_nice_json }}
+
+        - name: Chiffrer la base (gpg, AES-256)
+          ansible.builtin.command:
+            argv: [gpg, --homedir, "{{ backup_tmp.path }}", --batch, --yes, --pinentry-mode, loopback,
+                   --passphrase-fd, '0', --symmetric, --cipher-algo, AES256,
+                   --output, "{{ backup_tmp.path }}/sonarqube-postgres.dump.gpg",
+                   "{{ backup_tmp.path }}/sonarqube-postgres.dump"]
+            stdin: "{{ projectos_backup_passphrase }}"
+          changed_when: true
+          no_log: true
+
+        - name: Rapatrier la sauvegarde chiffrée sur le poste
+          ansible.builtin.fetch:
+            src: "{{ backup_tmp.path }}/{{ item }}"
+            dest: "{{ backup_local_dir }}/"
+            flat: true
+          loop: [sonarqube-postgres.dump.gpg, manifest.json]
+
+      always:
+        - name: Supprimer les fichiers temporaires du VPS
+          ansible.builtin.file:
+            path: "{{ backup_tmp.path }}"
+            state: absent
+          when: backup_tmp.path is defined
+
+    - name: Restreindre l'accès au dossier local
+      ansible.builtin.file:
+        path: "{{ backup_local_dir }}"
+        mode: '0700'
+      delegate_to: localhost
+      become: false
+
+    - name: Résumer la sauvegarde
+      ansible.builtin.debug:
+        msg:
+          dossier: "{{ backup_local_dir }}"
+          contenu: "{{ dict(sonarqube_tables | zip(backup_pg_counts.stdout_lines)) }}"

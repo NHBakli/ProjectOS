@@ -1,0 +1,137 @@
+---
+- name: Tester une sauvegarde SonarQube en la restaurant dans un namespace jetable
+  hosts: k3s_candidates
+  gather_facts: false
+  become: true
+  vars:
+    restore_ns: sonarqube-restore-test
+    restore_postgres_image: postgres:17.10-alpine
+    restore_kubectl: [/usr/local/bin/k3s, kubectl, -n, sonarqube-restore-test]
+    restore_tables: [users, projects]
+    restore_count_sql: >-
+      select count(*) from users; select count(*) from projects;
+  tasks:
+    - name: Exiger l'autorisation, la sauvegarde et la phrase de passe
+      ansible.builtin.assert:
+        that:
+          - restore_test_approved | default(false) | bool
+          - backup_dir | default('') | length > 0
+          - projectos_backup_passphrase | default('') | length >= 32
+        fail_msg: >-
+          Fournir restore_test_approved=true, backup_dir=DOSSIER-DE-SAUVEGARDE
+          et backup.vault.yml.
+
+    - name: Lire le manifeste de la sauvegarde
+      ansible.builtin.set_fact:
+        restore_manifest: "{{ lookup('ansible.builtin.file', backup_dir ~ '/manifest.json') | from_json }}"
+
+    - name: Lire le namespace de test s'il existe
+      ansible.builtin.command:
+        argv: "{{ restore_kubectl[:2] + ['get', 'namespace', restore_ns, '-o',
+               'jsonpath={.metadata.labels.projectos\\.dev/restore-test}'] }}"
+      register: restore_ns_before
+      changed_when: false
+      failed_when: false
+
+    - name: Refuser un namespace existant qui n'appartient pas au test
+      ansible.builtin.assert:
+        that:
+          - restore_ns_before.rc != 0 or restore_ns_before.stdout == 'true'
+        fail_msg: Le namespace {{ restore_ns }} existe sans le label du test ; arrêt.
+
+    - name: Restaurer dans le namespace de test puis comparer
+      block:
+        - name: Créer un dossier temporaire protégé sur le VPS
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: projectos-restore-
+          register: restore_tmp
+
+        - name: Envoyer la sauvegarde chiffrée sur le VPS
+          ansible.builtin.copy:
+            src: "{{ backup_dir }}/sonarqube-postgres.dump.gpg"
+            dest: "{{ restore_tmp.path }}/sonarqube-postgres.dump.gpg"
+            mode: '0600'
+
+        - name: Déchiffrer la sauvegarde
+          ansible.builtin.command:
+            argv: [gpg, --homedir, "{{ restore_tmp.path }}", --batch, --yes, --pinentry-mode, loopback,
+                   --passphrase-fd, '0', --decrypt,
+                   --output, "{{ restore_tmp.path }}/sonarqube-postgres.dump",
+                   "{{ restore_tmp.path }}/sonarqube-postgres.dump.gpg"]
+            stdin: "{{ projectos_backup_passphrase }}"
+          changed_when: true
+          no_log: true
+
+        # PostgreSQL jetable sans Service : authentification locale sans mot de passe.
+        - name: Démarrer le namespace et PostgreSQL de test
+          ansible.builtin.command:
+            argv: "{{ restore_kubectl[:2] + ['apply', '-f', '-'] }}"
+            stdin: |
+              apiVersion: v1
+              kind: Namespace
+              metadata:
+                name: {{ restore_ns }}
+                labels:
+                  projectos.dev/restore-test: 'true'
+              ---
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: restore-pg
+                namespace: {{ restore_ns }}
+              spec:
+                containers:
+                  - name: postgres
+                    image: {{ restore_postgres_image }}
+                    env:
+                      - {name: POSTGRES_USER, value: sonarqube}
+                      - {name: POSTGRES_DB, value: sonarqube}
+                      - {name: POSTGRES_HOST_AUTH_METHOD, value: trust}
+                    readinessProbe:
+                      exec:
+                        command: [pg_isready, -U, sonarqube]
+          changed_when: true
+
+        - name: Attendre PostgreSQL de test
+          ansible.builtin.command:
+            argv: "{{ restore_kubectl + ['wait', '--for=condition=Ready', 'pod/restore-pg', '--timeout=180s'] }}"
+          changed_when: false
+
+        - name: Restaurer la base PostgreSQL
+          ansible.builtin.shell:
+            cmd: >-
+              /usr/local/bin/k3s kubectl -n {{ restore_ns }} exec -i restore-pg --
+              pg_restore -U sonarqube -d sonarqube --no-owner --no-privileges
+              < {{ restore_tmp.path }}/sonarqube-postgres.dump
+          register: restore_pg
+          changed_when: true
+          # pg_restore renvoie 1 pour des avertissements ; les comptages tranchent.
+          failed_when: restore_pg.rc > 1
+
+        - name: Compter les données restaurées
+          ansible.builtin.command:
+            argv: "{{ restore_kubectl + ['exec', 'restore-pg', '--', 'psql', '-U', 'sonarqube', '-d', 'sonarqube',
+                   '-Atc', restore_count_sql] }}"
+          register: restore_pg_counts
+          changed_when: false
+
+        - name: Comparer avec le manifeste de la sauvegarde
+          ansible.builtin.assert:
+            that:
+              - dict(restore_tables | zip(restore_pg_counts.stdout_lines | map('int'))) == restore_manifest.counts
+            fail_msg: Les données restaurées ne correspondent pas au manifeste.
+            success_msg: "Restauration identique au manifeste : {{ restore_manifest.counts }}"
+
+      always:
+        - name: Supprimer le namespace de test
+          ansible.builtin.command:
+            argv: "{{ restore_kubectl[:2] + ['delete', 'namespace', restore_ns, '--ignore-not-found',
+                   '--wait=true', '--timeout=180s'] }}"
+          changed_when: true
+
+        - name: Supprimer les fichiers temporaires du VPS
+          ansible.builtin.file:
+            path: "{{ restore_tmp.path }}"
+            state: absent
+          when: restore_tmp.path is defined

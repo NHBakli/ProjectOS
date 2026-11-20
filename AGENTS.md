@@ -41,6 +41,7 @@ Project OS sert à piloter **Flowly** : application de productivité gamifiée (
 | HTTPS | ✅ Traefik (fourni par K3s) + cert-manager `v1.21.3` + Let's Encrypt. Domaine **provisoire sslip.io**. |
 | Plane CE `v1.4.2` (chart `plane-ce` 1.8.5) | ✅ En ligne, compte admin créé |
 | n8n `2.44.5` (chart 1.17.0, SQLite) | ✅ En ligne, compte propriétaire créé |
+| SonarQube Community `26.9.0.129388` (chart `2026.5.1004`) + PostgreSQL `17.10` | ⏳ Prêt (`docs/09-sonarqube.md`), **pas encore déployé**. Testé : rendu Helm, Jinja, appli en Docker local. |
 | Sauvegardes | ✅ Plane et n8n chiffrées (gpg) vers le poste, restaurations testées. Lancement manuel. Dernières : 2026-11-02 (avant l'import ClickUp). |
 | Workflow Plane → GitHub | ✅ En service avec traduction DeepL. Test réel 2026-11-01 : `Frontend#48`, `Backend#34` OK. |
 
@@ -106,7 +107,8 @@ Contraintes de Plane v1.4.2 trouvées dans le code (à respecter dans l'import) 
 | `infrastructure/ansible/playbooks/` | `deploy-*`, `backup*.yml`, `restore-test-*`, `verify-k3s`, `smoke-*` |
 | `helm/*-values.yaml`, `helm/charts.lock.yaml`, `helm/charts/` | Valeurs, versions épinglées, archive n8n vendorisée |
 | `kubernetes/` | Manifests cert-manager et smoke tests |
-| `scripts/generate-secrets.sh plane\|backup\|n8n` | Crée les secrets directement chiffrés (Vault), un seul mot de passe |
+| `scripts/generate-secrets.sh plane\|backup\|n8n\|sonarqube` | Crée les secrets directement chiffrés (Vault), un seul mot de passe |
+| `kubernetes/sonarqube/postgres.yaml` | PostgreSQL de SonarQube (le chart officiel n'en fournit pas) |
 | `n8n/workflows/` | Workflows n8n à importer (sans secret ni domaine) |
 | `pld/` | Générateur de PLD (en cours) : `generer_pld.py` (lancé par `scripts/generer-pld.sh`, venv `~/.cache/projectos/pld-venv`), `config.py`, `source_plane.py` (GET seulement), `source_github.py`, `analyse.py`, `rapport.py`, `sortie_xlsx.py`, `sortie_docx.py`, `fiche_story.py`, `modeles/carte-pld.yml` (modèle d'issue), `clickup_*.py`, tests dans `pld/tests/` (lancés par `validate.sh`) |
 | `~/projectos-pld/` (hors Git) | Extractions ClickUp (contiennent noms et e-mails), extractions Plane (`plane/`), PLD générés (`PLD/`) |
@@ -127,6 +129,8 @@ Les déploiements passent par le **CRD `HelmChart` de K3s** (pas de Helm sur le 
 - Plusieurs fichiers Vault chargés ensemble doivent avoir le **même** mot de passe. Récupération possible depuis les Secrets du cluster (`docs/secrets.md`).
 - Webhook Plane : la signature `X-Plane-Signature` est un HMAC-SHA256 du corps brut. Le vérifier sur le corps brut (option *Raw Body* du nœud Webhook), jamais sur un JSON resérialisé.
 - La page `/god-mode/` de Plane et la première page de n8n donnent les droits admin au premier visiteur : créer les comptes tout de suite.
+- kind et K3s-dans-Docker échouent sur le poste : `fs.inotify.max_user_instances = 128` saturé (`Too many open files`). Tester une appli en Docker simple, ou demander à l'utilisateur de monter la limite.
+- SonarQube : le chart n'a pas de PostgreSQL ; `initSysctl` est privilégié (désactivé, l'hôte a déjà `vm.max_map_count`). Le Job admin attend SonarQube : `HelmChart.spec.timeout: 15m`.
 
 ## Règles de développement
 

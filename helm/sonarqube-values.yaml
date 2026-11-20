@@ -1,0 +1,75 @@
+---
+# Valeurs SonarQube Community Build pour la VM single-node. Aucun secret ni nom
+# d'hôte réel : deploy-sonarqube.yml injecte l'hôte (ingress, URL) depuis le
+# fichier privé. Secrets lus dans sonarqube-secrets et sonarqube-admin.
+fullnameOverride: sonarqube
+
+community:
+  enabled: true
+  # Image sonarqube:26.9.0.129388-community
+  buildNumber: '26.9.0.129388'
+
+# Base externe : kubernetes/sonarqube/postgres.yaml (le chart n'en fournit pas).
+jdbcOverwrite:
+  enabled: true
+  jdbcUrl: jdbc:postgresql://sonarqube-postgres:5432/sonarqube
+  jdbcUsername: sonarqube
+  jdbcSecretName: sonarqube-secrets
+  jdbcSecretPasswordKey: db-password
+
+# Sans passcode, les sondes échouent et le Pod n'est jamais prêt.
+monitoringPasscodeSecretName: sonarqube-secrets
+monitoringPasscodeSecretKey: monitoring-passcode
+
+# Remplace admin/admin dès que SonarQube répond (Job post-install).
+setAdminPassword:
+  passwordSecretName: sonarqube-admin
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+# Conteneur privilégié refusé (règle sécurité 4). Inutile : l'hôte a déjà
+# vm.max_map_count = 1048576 (Elasticsearch demande 524288).
+initSysctl:
+  enabled: false
+
+# initFs reste : root avec la seule capacité CHOWN, pour donner le volume à l'UID 1000.
+
+persistence:
+  enabled: true
+  storageClass: local-path
+  size: 10Gi
+
+resources:
+  requests:
+    cpu: 400m
+    memory: 2Gi
+  limits:
+    cpu: '2'
+    memory: 4Gi
+
+ingress:
+  enabled: true
+  ingressClassName: traefik
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.middlewares: sonarqube-redirect-https@kubernetescrd
+  hosts:
+    - name: sonarqube.example.invalid
+      path: /
+      pathType: Prefix
+  tls:
+    - secretName: sonarqube-tls
+      hosts:
+        - sonarqube.example.invalid
+
+sonarProperties:
+  sonar.core.serverBaseURL: https://sonarqube.example.invalid
+
+# Pods de test Helm inutiles ici.
+tests:
+  enabled: false

@@ -31,6 +31,7 @@ Suis les guides dans l'ordre :
 4. [Déployer Plane](docs/04-plane.md)
 5. [Déployer n8n](docs/05-n8n.md)
 6. [Workflow Plane → GitHub](docs/06-plane-github.md)
+7. [Déployer SonarQube](docs/09-sonarqube.md) (qualité du code, prêt, pas encore déployé)
 
 À connaître aussi :
 

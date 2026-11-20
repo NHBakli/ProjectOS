@@ -1,0 +1,182 @@
+---
+- name: Déployer SonarQube Community Build
+  hosts: k3s_candidates
+  gather_facts: false
+  become: true
+  vars:
+    sonarqube_namespace: sonarqube
+    sonarqube_host: "sonarqube.{{ projectos_base_domain }}"
+    sonarqube_url: "https://{{ sonarqube_host }}"
+    sonarqube_chart_repo: https://SonarSource.github.io/helm-chart-sonarqube
+    sonarqube_chart_version: 2026.5.1004
+    sonarqube_base_values: >-
+      {{ lookup('ansible.builtin.file', playbook_dir ~ '/../../../helm/sonarqube-values.yaml') | from_yaml }}
+    sonarqube_values: >-
+      {{ sonarqube_base_values | combine({
+           'ingress': {
+             'hosts': [{'name': sonarqube_host, 'path': '/', 'pathType': 'Prefix'}],
+             'tls': [{'secretName': 'sonarqube-tls', 'hosts': [sonarqube_host]}]},
+           'sonarProperties': {'sonar.core.serverBaseURL': sonarqube_url}
+         }, recursive=True) }}
+    sonarqube_postgres_manifest: >-
+      {{ lookup('ansible.builtin.file', playbook_dir ~ '/../../../kubernetes/sonarqube/postgres.yaml') }}
+    # sonarqube-admin : lu par le Job du chart qui remplace admin/admin.
+    sonarqube_secret_manifest: |
+      apiVersion: v1
+      kind: Secret
+      type: Opaque
+      metadata:
+        name: sonarqube-secrets
+        namespace: {{ sonarqube_namespace }}
+      stringData:
+        db-password: {{ sonarqube_db_password | to_json }}
+        monitoring-passcode: {{ sonarqube_monitoring_passcode | to_json }}
+      ---
+      apiVersion: v1
+      kind: Secret
+      type: Opaque
+      metadata:
+        name: sonarqube-admin
+        namespace: {{ sonarqube_namespace }}
+      stringData:
+        password: {{ sonarqube_admin_password | to_json }}
+        currentPassword: admin
+  tasks:
+    - name: Exiger l'autorisation, le domaine et les secrets chiffrés
+      ansible.builtin.assert:
+        that:
+          - sonarqube_deploy_approved | default(false) | bool
+          - projectos_base_domain | default('') | length > 0
+          - sonarqube_db_password | default('') | length >= 32
+          - sonarqube_monitoring_passcode | default('') | length >= 32
+          - sonarqube_admin_password | default('') | length >= 32
+        fail_msg: >-
+          Fournir sonarqube_deploy_approved=true, platform.yml et le fichier Vault
+          créé par « scripts/generate-secrets.sh sonarqube ».
+
+    - name: Créer le namespace et la redirection HTTPS
+      ansible.builtin.command:
+        argv: [/usr/local/bin/k3s, kubectl, apply, -f, '-']
+        stdin: |
+          apiVersion: v1
+          kind: Namespace
+          metadata:
+            name: {{ sonarqube_namespace }}
+            labels:
+              app.kubernetes.io/part-of: project-os
+          ---
+          apiVersion: traefik.io/v1alpha1
+          kind: Middleware
+          metadata:
+            name: redirect-https
+            namespace: {{ sonarqube_namespace }}
+          spec:
+            redirectScheme:
+              scheme: https
+              permanent: true
+      register: sonarqube_base_apply
+      changed_when: "'created' in sonarqube_base_apply.stdout or 'configured' in sonarqube_base_apply.stdout"
+
+    # kubectl diff renvoie 1 s'il y a une différence ; il masque les valeurs des Secrets.
+    - name: Comparer les Secrets SonarQube attendus à l'existant
+      ansible.builtin.command:
+        argv: [/usr/local/bin/k3s, kubectl, diff, --server-side, --field-manager=projectos, -f, '-']
+        stdin: "{{ sonarqube_secret_manifest }}"
+      register: sonarqube_secret_diff
+      changed_when: false
+      failed_when: sonarqube_secret_diff.rc > 1
+      no_log: true
+
+    - name: Créer ou mettre à jour les Secrets SonarQube sans les afficher
+      ansible.builtin.command:
+        argv: [/usr/local/bin/k3s, kubectl, apply, --server-side, --field-manager=projectos, -f, '-']
+        stdin: "{{ sonarqube_secret_manifest }}"
+      when: sonarqube_secret_diff.rc == 1
+      changed_when: true
+      no_log: true
+
+    - name: Déployer PostgreSQL pour SonarQube
+      ansible.builtin.command:
+        argv: [/usr/local/bin/k3s, kubectl, apply, -f, '-']
+        stdin: "{{ sonarqube_postgres_manifest }}"
+      register: sonarqube_pg_apply
+      changed_when: "'created' in sonarqube_pg_apply.stdout or 'configured' in sonarqube_pg_apply.stdout"
+
+    - name: Attendre PostgreSQL
+      ansible.builtin.command:
+        argv: [/usr/local/bin/k3s, kubectl, rollout, status, -n, "{{ sonarqube_namespace }}",
+               statefulset/sonarqube-postgres, --timeout=300s]
+      changed_when: false
+
+    # timeout : le Job post-install attend que SonarQube réponde (image ~1 Go au 1er lancement).
+    - name: Appliquer le HelmChart SonarQube (contrôleur Helm de K3s)
+      ansible.builtin.command:
+        argv: [/usr/local/bin/k3s, kubectl, apply, -f, '-']
+        stdin: |
+          {{ {'apiVersion': 'helm.cattle.io/v1', 'kind': 'HelmChart',
+              'metadata': {'name': 'sonarqube', 'namespace': 'kube-system',
+                           'labels': {'app.kubernetes.io/part-of': 'project-os'}},
+              'spec': {'repo': sonarqube_chart_repo, 'chart': 'sonarqube',
+                       'version': sonarqube_chart_version | string,
+                       'targetNamespace': sonarqube_namespace,
+                       'timeout': '15m',
+                       'valuesContent': sonarqube_values | to_nice_yaml}} | to_nice_yaml }}
+      register: sonarqube_chart_apply
+      changed_when: "'created' in sonarqube_chart_apply.stdout or 'configured' in sonarqube_chart_apply.stdout"
+
+    - name: Attendre la fin de l'installation Helm
+      ansible.builtin.command:
+        argv: [/usr/local/bin/k3s, kubectl, wait, -n, kube-system,
+               --for=condition=complete, job/helm-install-sonarqube, --timeout=60s]
+      register: sonarqube_helm_job
+      until: sonarqube_helm_job.rc == 0
+      retries: 20
+      delay: 10
+      changed_when: false
+
+    - name: Attendre SonarQube
+      ansible.builtin.command:
+        argv: [/usr/local/bin/k3s, kubectl, rollout, status, -n, "{{ sonarqube_namespace }}",
+               statefulset/sonarqube, --timeout=900s]
+      changed_when: false
+
+    - name: Attendre le certificat HTTPS
+      ansible.builtin.command:
+        argv: [/usr/local/bin/k3s, kubectl, wait, -n, "{{ sonarqube_namespace }}",
+               --for=condition=Ready, certificate/sonarqube-tls, --timeout=60s]
+      register: sonarqube_cert
+      until: sonarqube_cert.rc == 0
+      retries: 10
+      delay: 15
+      changed_when: false
+
+    - name: Vérifier SonarQube en HTTPS avec certificat valide
+      ansible.builtin.uri:
+        url: "{{ sonarqube_url }}/api/system/status"
+        return_content: true
+      register: sonarqube_status
+      until: sonarqube_status.json.status | default('') == 'UP'
+      retries: 30
+      delay: 10
+      delegate_to: localhost
+      become: false
+
+    - name: Vérifier que admin/admin est refusé
+      ansible.builtin.uri:
+        url: "{{ sonarqube_url }}/api/authentication/validate"
+        url_username: admin
+        url_password: admin
+        force_basic_auth: true
+        return_content: true
+      register: sonarqube_default_login
+      until: not (sonarqube_default_login.json.valid | default(true))
+      retries: 12
+      delay: 10
+      delegate_to: localhost
+      become: false
+
+    - name: Résumer le déploiement
+      ansible.builtin.debug:
+        msg: >-
+          SonarQube répond en HTTPS sur {{ sonarqube_url }}. admin/admin est refusé.
+          Mot de passe admin : sonarqube_admin_password dans sonarqube-secrets.vault.yml.

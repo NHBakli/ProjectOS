@@ -25,6 +25,7 @@ Mis à jour le 2026-11-06.
 - ✅ Sauvegarde Plane chiffrée vers le poste, restauration testée
 - ✅ n8n v2.44.5 en ligne en HTTPS, compte propriétaire créé
 - ✅ Sauvegarde n8n chiffrée vers le poste, restauration testée (clé vérifiée)
+- ⏳ SonarQube prêt, pas encore déployé → [09-sonarqube.md](09-sonarqube.md)
 
 ## Ce qui reste
 
@@ -77,6 +78,7 @@ Mis à jour le 2026-11-06.
 | 2026-11-06 | Générateur de PLD, étape 1 : `scripts/generer-pld.sh` (période par dates ou sprints), config, modèle d'issue « Carte PLD », lecture des fiches stories. 33 tests OK. Lancé sur la vraie config : OK, rien lu ni écrit. |
 | 2026-11-06 | Issues et tickets de test (`Frontend#47`, `Frontend#49`, `Backend#35`) supprimés par l'utilisateur. |
 | 2026-11-20 | Guide générique « ajouter une application au cluster » écrit, avant SonarQube. Ressources mesurées : 8,2 Go de RAM disponibles, `vm.max_map_count` déjà suffisant. |
+| 2026-11-20 | SonarQube Community préparé : chart `2026.5.1004`, PostgreSQL `17.10`, secrets, déploiement, sauvegarde, test de restauration. Testé : `helm lint`/`template`, rendu Jinja, appli en Docker local (2,5 Gio de RAM, admin/admin remplacé). Pas encore lancé sur le VPS. |
 | 2026-10-31 | 1ʳᵉ sauvegarde Plane rapatriée (chiffrée). Test de restauration réussi : données identiques (2 utilisateurs, 1 projet, 7 tickets). Aucun fichier joint à ce moment-là. |
 
 ## Bugs corrigés en route

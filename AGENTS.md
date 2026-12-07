@@ -41,7 +41,7 @@ Project OS sert à piloter **Flowly** : application de productivité gamifiée (
 | HTTPS | ✅ Traefik (fourni par K3s) + cert-manager `v1.21.3` + Let's Encrypt. Domaine **provisoire sslip.io**. |
 | Plane CE `v1.4.2` (chart `plane-ce` 1.8.5) | ✅ En ligne, compte admin créé |
 | n8n `2.44.5` (chart 1.17.0, SQLite) | ✅ En ligne, compte propriétaire créé |
-| SonarQube Community `26.9.0.129388` (chart `2026.5.1004`) + PostgreSQL `17.10` | ✅ En ligne (`docs/09-sonarqube.md`). Plugins Dart (`sonar-flutter`) et Swift (`sonar-apple`) dans l'IaC le 2026-12-07, **pas encore déployés**. |
+| SonarQube Community `26.9.0.129388` (chart `2026.5.1004`) + PostgreSQL `17.10` | ✅ En ligne (`docs/09-sonarqube.md`). Plugins Dart (`sonar-flutter` 0.6.1) et Swift (`sonar-apple` 0.5.1) déployés le 2026-12-08. |
 | Sauvegardes | ✅ Plane et n8n chiffrées (gpg) vers le poste, restaurations testées. Lancement manuel. Dernières : 2026-11-02 (avant l'import ClickUp). |
 | Workflow Plane → GitHub | ✅ En service avec traduction DeepL. Test réel 2026-11-01 : `Frontend#48`, `Backend#34` OK. |
 

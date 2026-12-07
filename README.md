@@ -31,6 +31,7 @@ Suis les guides dans l'ordre :
 4. [Déployer Plane](docs/04-plane.md)
 5. [Déployer n8n](docs/05-n8n.md)
 6. [Workflow Plane → GitHub](docs/06-plane-github.md)
+7. [Déployer SonarQube](docs/09-sonarqube.md) (qualité du code, prêt, pas encore déployé)
 
 À connaître aussi :
 
@@ -40,6 +41,7 @@ Suis les guides dans l'ordre :
 - [Reprendre l'historique ClickUp](docs/07-import-clickup.md) : fait (2026-11-06).
 - [Générer le PLD](docs/08-pld.md) : `./scripts/generer-pld.sh 2` → Word + Excel + rapport de cohérence. [Plan](docs/plan-pld.md).
 - [Console web du VPS](docs/plan-console.md) : plan (supervision + génération du PLD).
+- [Ajouter une application au cluster](docs/guide-nouvelle-app.md) : la recette (chart, values, secrets, playbook, sauvegarde).
 - [AGENTS.md](AGENTS.md) : contexte et règles pour les agents IA (Codex, Claude Code…).
 
 ## Architecture

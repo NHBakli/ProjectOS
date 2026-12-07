@@ -26,3 +26,23 @@ charts:
     version: v1.21.3
     app_version: v1.21.3
     archive_sha256: 9ec67938b2981d8b333af61b3fcf53e26b4f6f5deb7ccda3de4ea116bb373a17
+  sonarqube:
+    # Community Build. Déployé via le HelmChart K3s (deploy-sonarqube.yml), sans PostgreSQL intégré.
+    repository: https://SonarSource.github.io/helm-chart-sonarqube
+    version: 2026.5.1004
+    app_version: 26.9.0.129388-community
+    archive_sha256: 419aca6f53acb835bed9cb76ab4dbaee441db980e2b65b0b81797bc11527fefe
+sonarqube_plugins:
+  # Plugins communautaires, installés par l'init container de helm/sonarqube-values.yaml.
+  # Testés le 2026-12-07 sur SonarQube 26.9 en Docker local (Dart et Swift analysés).
+  flutter:
+    repository: https://github.com/insideapp-oss/sonar-flutter
+    version: 0.6.1
+    jar_sha256: 87882a2cd683caf3ccb138b519568c100dd8e3e6e2347c6c1733e190a52c7def
+  apple:
+    repository: https://github.com/insideapp-oss/sonar-apple
+    version: 0.5.1
+    jar_sha256: c27432e52a6ebc698b77ad42bf3d98f5e34fb20d3f398799bda74fbc008f8612
+images:
+  # PostgreSQL de SonarQube (kubernetes/sonarqube/postgres.yaml) et de son test de restauration.
+  sonarqube_postgres: postgres:17.10-alpine

@@ -4,6 +4,7 @@
 #   plane  : clés et mots de passe de Plane
 #   backup : phrase de passe des sauvegardes
 #   n8n    : clé de chiffrement de n8n
+#   sonarqube : base, passcode de supervision, mot de passe admin
 set -euo pipefail
 
 kind="${1:-}"
@@ -11,7 +12,8 @@ case "$kind" in
   plane)  default_out=plane-secrets.vault.yml ;;
   backup) default_out=backup.vault.yml ;;
   n8n)    default_out=n8n-secrets.vault.yml ;;
-  *) echo "Usage : $0 plane|backup|n8n [fichier]" >&2; exit 2 ;;
+  sonarqube) default_out=sonarqube-secrets.vault.yml ;;
+  *) echo "Usage : $0 plane|backup|n8n|sonarqube [fichier]" >&2; exit 2 ;;
 esac
 out="${2:-$HOME/.config/projectos/$default_out}"
 
@@ -62,11 +64,28 @@ fields = {
     },
     'backup': {'projectos_backup_passphrase': 48},
     'n8n': {'n8n_encryption_key': 64},
+    'sonarqube': {
+        'sonarqube_db_password': 32,
+        'sonarqube_monitoring_passcode': 32,
+        'sonarqube_admin_password': 32,
+    },
 }[sys.argv[1]]
+
+
+def generate(name, length):
+    while True:
+        value = ''.join(secrets.choice(alphabet) for _ in range(length))
+        # SonarQube exige majuscule, minuscule, chiffre et caractère spécial.
+        if name != 'sonarqube_admin_password':
+            return value
+        if any(c.isupper() for c in value) and any(c.islower() for c in value) \
+                and any(c.isdigit() for c in value):
+            return value[:16] + '-' + value[16:]
+
 
 print('---')
 for name, length in fields.items():
-    print(f"{name}: '{''.join(secrets.choice(alphabet) for _ in range(length))}'")
+    print(f"{name}: '{generate(name, length)}'")
 PY
 
 echo "Secrets « $kind » chiffrés dans $out"

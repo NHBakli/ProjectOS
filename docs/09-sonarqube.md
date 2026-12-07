@@ -12,6 +12,7 @@ Analyse la qualité du code des dépôts Flowly-PBS, lancée par GitHub Actions.
 | RAM | ~2,5 Gio mesurés (plafond 4 Gio). Il reste ~5 Gio sur le VPS. |
 | Accès | HTTPS uniquement, connexion obligatoire |
 | Valeurs | `helm/sonarqube-values.yaml` |
+| Plugins communautaires | Dart/Flutter (`sonar-flutter` 0.6.1), Swift (`sonar-apple` 0.5.1) : voir plus bas |
 
 Limite de la Community : seule la branche principale est analysée, pas les pull requests.
 
@@ -94,6 +95,76 @@ Libellés SonarQube pas encore vérifiés dans l'interface 26.9 : envoie une cap
    ```
 
 **Attendu :** après un push sur `main`, le job « SonarQube » est vert et le projet affiche ses résultats.
+
+## Plugins communautaires (Dart, Swift)
+
+La Community n'analyse ni le Dart ni le Swift. Deux plugins tiers les ajoutent :
+
+| Plugin | Version | Ce qu'il apporte |
+|---|---|---|
+| [`sonar-flutter`](https://github.com/insideapp-oss/sonar-flutter) | 0.6.1 | Dart : lignes, duplication, issues de `flutter analyze`, couverture `coverage/lcov.info` |
+| [`sonar-apple`](https://github.com/insideapp-oss/sonar-apple) | 0.5.1 | Swift : lignes, complexité, issues SwiftLint ; couverture si un `.xcresult` est fourni |
+
+Comment ils sont installés : un init container (`install-community-plugins`) les télécharge à chaque démarrage du Pod et vérifie leur SHA-256. Une empreinte différente → le Pod ne démarre pas. Versions et empreintes : `helm/charts.lock.yaml` ; `./scripts/validate-helm.sh` vérifie qu'elles sont identiques dans les valeurs.
+
+Testés le 2026-12-07 sur 26.9 en Docker local : les deux se chargent, Dart et Swift sont analysés.
+
+Risques :
+
+- un plugin tiers tourne dans SonarQube avec tous ses droits : changer de version seulement après lecture du changelog et test local ;
+- `sonar-apple` est compilé pour SonarQube 9.9 : il peut casser à une mise à jour de SonarQube. Tester avant toute montée de version ;
+- le Pod a besoin de GitHub pour démarrer (téléchargement des plugins).
+
+**1. Sauvegarder SonarQube**
+
+```bash
+ansible-playbook -i ~/.config/projectos/hosts.yml --ask-vault-pass \
+  -e @$HOME/.config/projectos/backup.vault.yml \
+  infrastructure/ansible/playbooks/backup-sonarqube.yml
+```
+
+**2. Déployer** : même commande que l'étape 3 plus haut. Le Pod SonarQube redémarre (2 à 3 min d'arrêt, les analyses lancées pendant ce temps échouent).
+
+**Attendu :** `failed=0`, `SonarQube répond en HTTPS`.
+
+**3. Vérifier, sur le VPS**
+
+```bash
+sudo k3s kubectl -n sonarqube logs sonarqube-0 -c install-community-plugins
+sudo k3s kubectl -n sonarqube logs sonarqube-0 -c sonarqube | grep -E 'Deploy (Flutter|Swift)'
+```
+
+**Attendu :**
+
+```
+sonar-flutter-plugin-0.6.1.jar: OK
+sonar-apple-plugin-0.5.1.jar: OK
+… Deploy Flutter / 0.6.1 / null
+… Deploy Swift/Objective-C Code Quality and Security / 0.5.1 / null
+```
+
+Dans l'interface : **Administration** → **Marketplace** → **Installed** liste les deux plugins.
+
+**Côté dépôts** (pull requests #15 et #16 de `Flowly-PBS/Mobile`) :
+
+- Android : `flutter test --coverage` avant le scan, Flutter présent sur le runner (le plugin lance `flutter analyze`), et dans `sonar-project.properties` :
+  ```properties
+  sonar.flutter.coverage.reportPath=coverage/lcov.info
+  sonar.dart.analyzer.options.override=false
+  ```
+- iOS : SwiftLint installé sur le runner avant le scan (le plugin le lance). Couverture : lancer les tests avec `-resultBundlePath build/result.xcresult`.
+
+**En cas de problème**
+
+| Symptôme | Cause probable |
+|---|---|
+| Pod en `Init:Error` | `sudo k3s kubectl -n sonarqube logs sonarqube-0 -c install-community-plugins` : `FAILED` = empreinte différente ; erreur `curl` = GitHub injoignable |
+| Pod en `CrashLoopBackOff` après une mise à jour | Plugin incompatible : `logs sonarqube-0 -c sonarqube \| grep -i plugin`, puis retour arrière |
+
+**Retour arrière**
+
+1. Supprimer les blocs `extraInitContainers`, `extraVolumes` et `extraVolumeMounts` de `helm/sonarqube-values.yaml`.
+2. Relancer l'étape 3. Les analyses Dart et Swift déjà faites restent en base ; les nouvelles n'analysent plus ces langages.
 
 ## Sauvegarder et tester la restauration
 

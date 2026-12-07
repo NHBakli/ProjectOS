@@ -39,6 +39,56 @@ initSysctl:
 
 # initFs reste : root avec la seule capacité CHOWN, pour donner le volume à l'UID 1000.
 
+# Plugins communautaires (Dart/Flutter, Swift). Pas « plugins.install » du chart :
+# il télécharge sans vérifier l'empreinte. Ici, l'init container télécharge dans
+# un emptyDir et refuse de démarrer si un SHA-256 diffère. Versions : helm/charts.lock.yaml.
+extraInitContainers:
+  - name: install-community-plugins
+    # Même image que SonarQube (déjà sur le nœud) : curl et sha256sum inclus.
+    image: sonarqube:26.9.0.129388-community
+    command: [sh, -euc]
+    args:
+      - |
+        cd /plugins
+        # Une ligne par plugin : SHA-256 du .jar, dépôt GitHub, version.
+        while read -r sha repo version; do
+          file="${repo#*/}-plugin-$version.jar"
+          curl -q -fsSL --retry 3 -o "$file" "https://github.com/$repo/releases/download/$version/$file"
+          echo "$sha  $file" | sha256sum -c -
+        done <<'EOF'
+        87882a2cd683caf3ccb138b519568c100dd8e3e6e2347c6c1733e190a52c7def insideapp-oss/sonar-flutter 0.6.1
+        c27432e52a6ebc698b77ad42bf3d98f5e34fb20d3f398799bda74fbc008f8612 insideapp-oss/sonar-apple 0.5.1
+        EOF
+    securityContext:
+      allowPrivilegeEscalation: false
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 0
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+      seccompProfile:
+        type: RuntimeDefault
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 500m
+        memory: 128Mi
+    volumeMounts:
+      - name: community-plugins
+        mountPath: /plugins
+
+extraVolumes:
+  - name: community-plugins
+    emptyDir:
+      sizeLimit: 64Mi
+
+extraVolumeMounts:
+  - name: community-plugins
+    mountPath: /opt/sonarqube/extensions/plugins
+
 persistence:
   enabled: true
   storageClass: local-path

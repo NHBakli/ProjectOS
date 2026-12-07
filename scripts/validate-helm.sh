@@ -110,4 +110,17 @@ assert 'sonarqube:26.9.0.129388-community' in rendered, 'SonarQube : image Commu
 assert ingress['spec']['tls'][0]['secretName'] == 'sonarqube-tls', 'SonarQube : TLS non référencé'
 assert kinds['Job'] == 1, 'SonarQube : Job de changement du mot de passe admin attendu'
 print('SonarQube vérifié : Community, PostgreSQL externe, rien de privilégié, Ingress TLS, mot de passe admin changé')
+
+# Plugins : chaque version et empreinte de helm/charts.lock.yaml doit être dans le script
+# de l'init container, et l'image de cet init container doit suivre celle de SonarQube.
+lock = yaml.safe_load(Path('helm/charts.lock.yaml').read_text())
+pod = next(obj for obj in objects if obj.get('kind') == 'StatefulSet')['spec']['template']['spec']
+init = next(c for c in pod['initContainers'] if c['name'] == 'install-community-plugins')
+for name, plugin in lock['sonarqube_plugins'].items():
+    repo = plugin['repository'].removeprefix('https://github.com/')
+    line = f"{plugin['jar_sha256']} {repo} {plugin['version']}\n"
+    assert line in init['args'][0], f'SonarQube : plugin {name} absent ou différent du lock'
+assert init['image'] == pod['containers'][0]['image'], 'SonarQube : image de l\'init des plugins différente'
+assert init['securityContext']['readOnlyRootFilesystem'], 'SonarQube : init des plugins en écriture'
+print(f"SonarQube : {len(lock['sonarqube_plugins'])} plugins épinglés par SHA-256, identiques au lock")
 PY

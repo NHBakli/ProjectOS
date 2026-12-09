@@ -31,7 +31,7 @@ Même modèle que Grafana (voir `docs/vpn.md` d'AegisOps) :
 | Écoute | sur `10.66.66.1:8080` seulement (interface `wg0`), jamais sur l'adresse publique |
 | UFW | port 8080 autorisé **sur `wg0` uniquement**, commentaire « Project OS status page via VPN » |
 | Application | refuse tout client hors de `127.0.0.0/8` et `10.66.66.0/24` (les Pods K3s, autorisés vers l'hôte par UFW, sont refusés) |
-| Service systemd | utilisateur système `projectos-status` sans shell ni droit, système en lecture seule, 96 Mo de RAM max, filtre IP propre |
+| Service systemd | utilisateur système `projectos-statuspage` sans shell ni droit, système en lecture seule, 96 Mo de RAM max, filtre IP propre |
 | Page | aucun JavaScript, aucune ressource externe, en-têtes de sécurité (CSP stricte) |
 
 Le trafic est en HTTP simple : il passe déjà chiffré dans le tunnel WireGuard.
@@ -116,7 +116,7 @@ verify_firewall_accepted_external_comments:
 | Le service ne démarre pas | wg0 pas encore monté, erreur de config | `sudo journalctl -u projectos-status -n 50` |
 | Plane, n8n ou SonarQube « Hors service » alors qu'ils marchent | sonde bloquée par le filtre IP | `sudo journalctl -u projectos-status` ; vérifier `IPAddressAllow` dans `systemctl cat projectos-status` |
 | K3s, WireGuard ou Fail2ban en gris, « État illisible » | `systemctl` ne joint pas D-Bus | Ne pas remettre `DynamicUser=yes` dans l'unité : il casse D-Bus |
-| Toutes les vérifications à la main | — | `sudo -u projectos-status python3 -I /opt/projectos-status/projectos_status.py --config /etc/projectos-status/config.json --check` |
+| Toutes les vérifications à la main | — | `sudo -u projectos-statuspage python3 -I /opt/projectos-status/projectos_status.py --config /etc/projectos-status/config.json --check` |
 
 ## Retour arrière
 

@@ -134,7 +134,7 @@ Les déploiements passent par le **CRD `HelmChart` de K3s** (pas de Helm sur le 
 - La page `/god-mode/` de Plane et la première page de n8n donnent les droits admin au premier visiteur : créer les comptes tout de suite.
 - kind et K3s-dans-Docker échouent sur le poste : `fs.inotify.max_user_instances = 128` saturé (`Too many open files`). Tester une appli en Docker simple, ou demander à l'utilisateur de monter la limite.
 - Depuis l'hôte, une requête vers l'IP publique en 80/443 est redirigée (DNAT, `CNI-HOSTPORT-DNAT`) vers le Pod svclb en `10.42.x` : un filtre `IPAddressAllow` systemd doit sans doute inclure `10.42.0.0/16` (déduit de l’ordre des hooks, à confirmer au 1er déploiement). Les Pods joignent l'hôte (UFW « Project OS K3s ») : filtrer les clients dans l'application.
-- Service systemd qui appelle `systemctl` : pas de `DynamicUser=yes` (D-Bus répond `Transport endpoint is not connected`). Utilisateur système fixe.
+- Service systemd qui appelle `systemctl` : pas de `DynamicUser=yes` (D-Bus répond `Transport endpoint is not connected`). Utilisateur système fixe, avec un nom différent de celui de l’unité (sinon conflit avec l’utilisateur dynamique encore actif : `usermod: user … is currently used by process`).
 - Une nouvelle règle UFW doit être ajoutée à `verify_firewall_accepted_external_comments` dans `hardening-vars.yml` d'AegisOps, sinon son `verify` la signale.
 - SonarQube : le chart n'a pas de PostgreSQL ; `initSysctl` est privilégié (désactivé, l'hôte a déjà `vm.max_map_count`). Le Job admin attend SonarQube : `HelmChart.spec.timeout: 15m`.
 

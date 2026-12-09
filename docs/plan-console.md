@@ -26,7 +26,7 @@ Une petite page web, dans K3s, qui affiche :
 |---|---|
 | Génération du PLD | **Sur le serveur**, depuis la page. Le script en local reste utilisable. |
 | Métriques | **Page maison légère**, sans conteneur privilégié |
-| Accès (qui, comment se connecter) | **À trancher plus tard.** En attendant : aucune exposition, accès par tunnel SSH |
+| Accès (qui, comment se connecter) | **VPN WireGuard d'AegisOps** (choix du 2026-12-09), comme la [page de statut](10-page-statut.md) : écoute sur `10.66.66.1` |
 
 ## Architecture proposée
 

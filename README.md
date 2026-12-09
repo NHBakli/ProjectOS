@@ -18,6 +18,7 @@ Tout s'installe depuis ton poste avec **Ansible**. Rien ne se modifie à la main
 | n8n | ✅ En ligne (v2.44.5), compte propriétaire créé |
 | Sauvegardes | ✅ Plane et n8n, restaurations testées. Copie hors poste et automatisation à faire. |
 | Workflow Plane → GitHub | ✅ En service, avec traduction FR → EN (DeepL) |
+| Page de statut (VPN) | Prête, pas encore déployée : <http://10.66.66.1:8080> |
 
 Détails et historique : [docs/00-etat.md](docs/00-etat.md).
 
@@ -31,7 +32,8 @@ Suis les guides dans l'ordre :
 4. [Déployer Plane](docs/04-plane.md)
 5. [Déployer n8n](docs/05-n8n.md)
 6. [Workflow Plane → GitHub](docs/06-plane-github.md)
-7. [Déployer SonarQube](docs/09-sonarqube.md) (qualité du code, prêt, pas encore déployé)
+7. [Déployer SonarQube](docs/09-sonarqube.md) (qualité du code)
+8. [Page de statut](docs/10-page-statut.md) : état des services et liens, par le VPN seulement
 
 À connaître aussi :
 
@@ -80,6 +82,7 @@ kubernetes/               Manifests (cert-manager, tests)
 helm/                     Valeurs Helm et versions épinglées
 n8n/                      Workflows n8n à importer et leurs tests
 scripts/                  Validation, tests, génération des secrets
+status/                   Page de statut (Python, sans dépendance) et ses tests
 docs/                     Guides
 ```
 

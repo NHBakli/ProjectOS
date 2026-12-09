@@ -1,0 +1,53 @@
+# Géré par Project OS (rôle status_page). Ne pas modifier à la main.
+[Unit]
+Description=Project OS - page de statut (VPN seulement), voir docs/10-page-statut.md
+# Écoute sur l'adresse VPN : démarrer après wg0 et s'arrêter avec lui (comme Grafana).
+Wants=wg-quick@{{ status_page_vpn_interface }}.service network-online.target
+After=wg-quick@{{ status_page_vpn_interface }}.service network-online.target
+PartOf=wg-quick@{{ status_page_vpn_interface }}.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I {{ status_page_install_dir }}/projectos_status.py --config {{ status_page_config_dir }}/config.json
+Restart=on-failure
+RestartSec=5
+
+# Utilisateur jetable, sans aucun droit
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# AF_UNIX : systemctl is-active passe par D-Bus
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+# Pare-feu propre au service, indépendant d'UFW : boucle locale, réseau VPN, adresse
+# publique du serveur et réseau des Pods (les sondes HTTPS vers l'adresse publique
+# sont redirigées vers le Pod svclb de Traefik). Les clients hors VPN et boucle
+# locale, dont les Pods, sont refusés par l'application (allowed_clients).
+IPAddressDeny=any
+IPAddressAllow=localhost {{ status_page_vpn_network }} {{ ansible_facts.default_ipv4.address }} {{ status_page_cluster_cidr }}
+
+MemoryMax={{ status_page_memory_max }}
+CPUQuota=20%
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

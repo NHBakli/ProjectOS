@@ -1,0 +1,87 @@
+---
+# Page de statut de Project OS, joignable seulement par le VPN WireGuard d'AegisOps.
+# Même modèle que Grafana : écoute sur l'adresse VPN du serveur, règle UFW sur wg0,
+# filtre IP propre au service (systemd).
+
+# present : installer ; absent : tout retirer (retour arrière)
+status_page_state: present
+
+# Interface et adresse VPN créées par AegisOps (playbooks/vpn.yml)
+status_page_vpn_interface: wg0
+status_page_listen_address: 10.66.66.1
+status_page_vpn_network: 10.66.66.0/24
+status_page_listen_port: 8080
+# Réseau des Pods K3s : depuis l'hôte, les sondes HTTPS de Plane, n8n et SonarQube
+# sont redirigées (DNAT) vers le Pod svclb de Traefik. Autorisé en sortie seulement :
+# l'application refuse tout client hors de status_page_allowed_clients.
+status_page_cluster_cidr: 10.42.0.0/16
+status_page_allowed_clients:
+  - 127.0.0.0/8
+  - "{{ status_page_vpn_network }}"
+
+status_page_title: Project OS
+status_page_interval: 30
+status_page_timeout: 8
+status_page_memory_max: 96M
+
+status_page_install_dir: /opt/projectos-status
+status_page_config_dir: /etc/projectos-status
+status_page_service: projectos-status
+status_page_ufw_comment: Project OS status page via VPN
+status_page_app_source: "{{ playbook_dir }}/../../../status/projectos_status.py"
+
+# Services affichés. check.type : http (url, expect_status, contains) ou systemd (unit).
+# link : bouton « Ouvrir » sur la page (facultatif).
+status_page_services:
+  - id: plane
+    name: Plane
+    group: Applications
+    description: Projets, tickets et cycles
+    link: "https://plane.{{ projectos_base_domain }}/"
+    check: {type: http, url: "https://plane.{{ projectos_base_domain }}/"}
+  - id: n8n
+    name: n8n
+    group: Applications
+    description: Automatisations Plane → GitHub
+    link: "https://n8n.{{ projectos_base_domain }}/"
+    check: {type: http, url: "https://n8n.{{ projectos_base_domain }}/healthz", contains: '"status":"ok"'}
+  - id: sonarqube
+    name: SonarQube
+    group: Applications
+    description: Qualité du code
+    link: "https://sonarqube.{{ projectos_base_domain }}/"
+    check:
+      type: http
+      url: "https://sonarqube.{{ projectos_base_domain }}/api/system/status"
+      contains: '"status":"UP"'
+  - id: grafana
+    name: Grafana
+    group: Supervision
+    description: Tableau de bord du serveur (VPN)
+    link: "http://{{ status_page_listen_address }}:3000/"
+    check: {type: http, url: "http://{{ status_page_listen_address }}:3000/api/health"}
+  - id: prometheus
+    name: Prometheus
+    group: Supervision
+    description: Métriques (local au serveur)
+    check: {type: http, url: "http://127.0.0.1:9090/-/ready"}
+  - id: node-exporter
+    name: node_exporter
+    group: Supervision
+    description: Métriques système (local au serveur)
+    check: {type: http, url: "http://127.0.0.1:9100/metrics"}
+  - id: k3s
+    name: K3s
+    group: Serveur
+    description: Cluster Kubernetes
+    check: {type: systemd, unit: k3s.service}
+  - id: wireguard
+    name: WireGuard
+    group: Serveur
+    description: VPN d'accès (wg0)
+    check: {type: systemd, unit: wg-quick@wg0.service}
+  - id: fail2ban
+    name: Fail2ban
+    group: Serveur
+    description: Bannissement des attaques SSH
+    check: {type: systemd, unit: fail2ban.service}

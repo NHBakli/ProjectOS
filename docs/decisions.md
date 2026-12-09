@@ -19,6 +19,7 @@
 | Webhook Plane | Signature HMAC vérifiée dans n8n | L'URL du webhook est publique |
 | Traduction | DeepL API Free, FR → EN-US, original FR replié dans l'issue | Bonne qualité, gratuit au volume de l'équipe. LibreTranslate écarté (RAM, qualité). Si DeepL échoue, l'issue est créée en français. |
 | Qualité du code | SonarQube Community Build auto-hébergé, PostgreSQL dédié | Gratuit, dans l'esprit du projet. ~2,5 Gio de RAM. Pas d'analyse des PR (édition payante). |
+| Page de statut | Service systemd sur l'hôte, Python sans dépendance, écoute sur l'adresse VPN `10.66.66.1:8080` | Les clients VPN ne joignent que `10.66.66.1` : un Pod demanderait un `hostPort`, qui contourne UFW. Même modèle que Grafana (AegisOps). Uptime Kuma écarté : conteneur, base, compte à gérer pour une page simple. |
 | GitOps (Flux, Argo CD) | Pas maintenant | Seulement quand les sauvegardes et restaurations seront fiables |
 
 ## Plane : Community ou Commercial ?

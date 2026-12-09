@@ -44,6 +44,8 @@ Project OS sert à piloter **Flowly** : application de productivité gamifiée (
 | SonarQube Community `26.9.0.129388` (chart `2026.5.1004`) + PostgreSQL `17.10` | ✅ En ligne (`docs/09-sonarqube.md`). Plugins Dart (`sonar-flutter` 0.6.1) et Swift (`sonar-apple` 0.5.1) déployés le 2026-12-08. |
 | Sauvegardes | ✅ Plane et n8n chiffrées (gpg) vers le poste, restaurations testées. Lancement manuel. Dernières : 2026-11-02 (avant l'import ClickUp). |
 | Workflow Plane → GitHub | ✅ En service avec traduction DeepL. Test réel 2026-11-01 : `Frontend#48`, `Backend#34` OK. |
+| VPN + Grafana (projet **AegisOps**, `~/Desktop/Dev/AegisOps`) | WireGuard `wg0` `10.66.66.1/24`, split tunnel : les clients ne joignent que `10.66.66.1`. Grafana sur `10.66.66.1:3000`, Prometheus et node_exporter sur `127.0.0.1`. |
+| Page de statut (`docs/10-page-statut.md`) | 🟡 Prête le 2026-12-09, pas encore déployée. Service systemd sur `10.66.66.1:8080`, VPN seulement. |
 
 Workflow Plane → GitHub (`docs/06-plane-github.md`) : label Plane `frontend`/`backend`/`mobile`/`devops` → dépôt + projet GitHub de Flowly-PBS, traduction DeepL, anti-doublon par lien dans le ticket. Les projets GitHub ont un auto-add (« already exists in this project » = succès). Dans le n8n de l'utilisateur, les nœuds ont un suffixe `1`.
 
@@ -109,6 +111,7 @@ Contraintes de Plane v1.4.2 trouvées dans le code (à respecter dans l'import) 
 | `kubernetes/` | Manifests cert-manager et smoke tests |
 | `scripts/generate-secrets.sh plane\|backup\|n8n\|sonarqube` | Crée les secrets directement chiffrés (Vault), un seul mot de passe |
 | `kubernetes/sonarqube/postgres.yaml` | PostgreSQL de SonarQube (le chart officiel n'en fournit pas) |
+| `status/`, `roles/status_page/`, `playbooks/deploy-status-page.yml` | Page de statut par le VPN (Python stdlib, service systemd durci, règle UFW sur `wg0`) |
 | `n8n/workflows/` | Workflows n8n à importer (sans secret ni domaine) |
 | `pld/` | Générateur de PLD (en cours) : `generer_pld.py` (lancé par `scripts/generer-pld.sh`, venv `~/.cache/projectos/pld-venv`), `config.py`, `source_plane.py` (GET seulement), `source_github.py`, `analyse.py`, `rapport.py`, `sortie_xlsx.py`, `sortie_docx.py`, `fiche_story.py`, `modeles/carte-pld.yml` (modèle d'issue), `clickup_*.py`, tests dans `pld/tests/` (lancés par `validate.sh`) |
 | `~/projectos-pld/` (hors Git) | Extractions ClickUp (contiennent noms et e-mails), extractions Plane (`plane/`), PLD générés (`PLD/`) |
@@ -130,6 +133,8 @@ Les déploiements passent par le **CRD `HelmChart` de K3s** (pas de Helm sur le 
 - Webhook Plane : la signature `X-Plane-Signature` est un HMAC-SHA256 du corps brut. Le vérifier sur le corps brut (option *Raw Body* du nœud Webhook), jamais sur un JSON resérialisé.
 - La page `/god-mode/` de Plane et la première page de n8n donnent les droits admin au premier visiteur : créer les comptes tout de suite.
 - kind et K3s-dans-Docker échouent sur le poste : `fs.inotify.max_user_instances = 128` saturé (`Too many open files`). Tester une appli en Docker simple, ou demander à l'utilisateur de monter la limite.
+- Depuis l'hôte, une requête vers l'IP publique en 80/443 est redirigée (DNAT, `CNI-HOSTPORT-DNAT`) vers le Pod svclb en `10.42.x` : un filtre `IPAddressAllow` systemd doit sans doute inclure `10.42.0.0/16` (déduit de l’ordre des hooks, à confirmer au 1er déploiement). Les Pods joignent l'hôte (UFW « Project OS K3s ») : filtrer les clients dans l'application.
+- Une nouvelle règle UFW doit être ajoutée à `verify_firewall_accepted_external_comments` dans `hardening-vars.yml` d'AegisOps, sinon son `verify` la signale.
 - SonarQube : le chart n'a pas de PostgreSQL ; `initSysctl` est privilégié (désactivé, l'hôte a déjà `vm.max_map_count`). Le Job admin attend SonarQube : `HelmChart.spec.timeout: 15m`.
 
 ## Règles de développement

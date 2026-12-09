@@ -16,6 +16,8 @@ yamllint -d '{extends: relaxed, rules: {line-length: {max: 120}}}' \
   infrastructure/ansible/requirements.yml \
   infrastructure/ansible/playbooks/ infrastructure/ansible/roles/k3s/defaults/ \
   infrastructure/ansible/roles/k3s/tasks/ infrastructure/ansible/roles/k3s/handlers/ \
+  infrastructure/ansible/roles/status_page/defaults/ infrastructure/ansible/roles/status_page/tasks/ \
+  infrastructure/ansible/roles/status_page/handlers/ \
   infrastructure/kind/cluster.yaml kubernetes/smoke/ kubernetes/cert-manager/ kubernetes/sonarqube/ helm/ \
   pld/pld.example.yml pld/modeles/
 bash -n scripts/generer-pld.sh
@@ -24,6 +26,7 @@ for playbook in infrastructure/ansible/playbooks/*.yml; do
 done
 ansible-lint infrastructure/ansible/playbooks/*.yml
 python3 -m unittest discover -s pld/tests
+python3 -m unittest discover -s status/tests
 # Tests Word/Excel du générateur de PLD : avec son environnement s'il existe (./scripts/generer-pld.sh le crée)
 pld_python="${PROJECTOS_PLD_VENV:-$HOME/.cache/projectos/pld-venv}/bin/python"
 if [[ -x "$pld_python" ]]; then

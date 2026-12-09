@@ -1,0 +1,9 @@
+{{ {
+  'title': status_page_title,
+  'listen_address': status_page_listen_address,
+  'listen_port': status_page_listen_port | int,
+  'allowed_clients': status_page_allowed_clients,
+  'interval': status_page_interval | int,
+  'timeout': status_page_timeout | int,
+  'services': status_page_services
+} | to_nice_json(indent=2) }}

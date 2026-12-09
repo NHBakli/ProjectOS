@@ -1,0 +1,133 @@
+---
+- name: Exiger l'autorisation, le domaine et le VPN d'AegisOps
+  ansible.builtin.assert:
+    that:
+      - status_page_deploy_approved | default(false) | bool
+      - status_page_state in ['present', 'absent']
+      - status_page_state == 'absent' or projectos_base_domain | default('') | length > 0
+      - status_page_state == 'absent' or status_page_vpn_interface in ansible_facts.interfaces
+      - >-
+        status_page_state == 'absent'
+        or ansible_facts[status_page_vpn_interface].ipv4.address | default('') == status_page_listen_address
+      - status_page_state == 'absent' or ansible_facts.default_ipv4.address | default('') | length > 0
+    fail_msg: >-
+      Fournir status_page_deploy_approved=true et platform.yml. L'interface
+      {{ status_page_vpn_interface }} doit exister avec l'adresse
+      {{ status_page_listen_address }} (VPN AegisOps, playbooks/vpn.yml).
+
+- name: Installer la page de statut
+  when: status_page_state == 'present'
+  block:
+    - name: Créer les dossiers de l'application et de la configuration
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - "{{ status_page_install_dir }}"
+        - "{{ status_page_config_dir }}"
+
+    - name: Copier l'application (Python, bibliothèque standard seulement)
+      ansible.builtin.copy:
+        src: "{{ status_page_app_source }}"
+        dest: "{{ status_page_install_dir }}/projectos_status.py"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Redémarrer la page de statut
+
+    - name: Écrire la liste des services à vérifier
+      ansible.builtin.template:
+        src: config.json.j2
+        dest: "{{ status_page_config_dir }}/config.json"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Redémarrer la page de statut
+
+    - name: Vérifier la configuration avant de l'utiliser
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -I
+          - -c
+          - >-
+            import sys; sys.path.insert(0, '{{ status_page_install_dir }}');
+            import projectos_status as p; p.charger_config('{{ status_page_config_dir }}/config.json')
+      changed_when: false
+
+    - name: Écrire l'unité systemd (utilisateur jetable, filtre IP)
+      ansible.builtin.template:
+        src: projectos-status.service.j2
+        dest: "/etc/systemd/system/{{ status_page_service }}.service"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Redémarrer la page de statut
+
+    - name: Autoriser la page de statut depuis le VPN seulement
+      community.general.ufw:
+        rule: allow
+        direction: in
+        interface: "{{ status_page_vpn_interface }}"
+        to_ip: "{{ status_page_listen_address }}"
+        port: "{{ status_page_listen_port | string }}"
+        proto: tcp
+        comment: "{{ status_page_ufw_comment }}"
+
+    - name: Activer et démarrer la page de statut
+      ansible.builtin.systemd_service:
+        name: "{{ status_page_service }}"
+        enabled: true
+        state: started
+        daemon_reload: true
+      # À blanc (--check), l'unité n'est pas encore écrite : seul cas toléré.
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    - name: Appliquer les changements en attente avant la vérification
+      ansible.builtin.meta: flush_handlers
+
+    - name: Vérifier que la page répond sur l'adresse VPN
+      ansible.builtin.uri:
+        url: "http://{{ status_page_listen_address }}:{{ status_page_listen_port }}/healthz"
+        return_content: true
+      register: status_page_health
+      retries: 10
+      delay: 2
+      until: status_page_health.status == 200
+      changed_when: false
+
+- name: Retirer la page de statut
+  when: status_page_state == 'absent'
+  block:
+    - name: Arrêter et désactiver le service
+      ansible.builtin.systemd_service:
+        name: "{{ status_page_service }}"
+        enabled: false
+        state: stopped
+      failed_when: false
+
+    - name: Supprimer la règle UFW de la page de statut
+      community.general.ufw:
+        rule: allow
+        direction: in
+        interface: "{{ status_page_vpn_interface }}"
+        to_ip: "{{ status_page_listen_address }}"
+        port: "{{ status_page_listen_port | string }}"
+        proto: tcp
+        delete: true
+
+    - name: Supprimer l'unité, l'application et la configuration
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/etc/systemd/system/{{ status_page_service }}.service"
+        - "{{ status_page_install_dir }}"
+        - "{{ status_page_config_dir }}"
+
+    - name: Recharger systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true

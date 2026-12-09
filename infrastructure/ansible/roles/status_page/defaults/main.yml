@@ -30,6 +30,7 @@ status_page_memory_max: 96M
 status_page_install_dir: /opt/projectos-status
 status_page_config_dir: /etc/projectos-status
 status_page_service: projectos-status
+status_page_user: projectos-status
 status_page_ufw_comment: Project OS status page via VPN
 status_page_app_source: "{{ playbook_dir }}/../../../status/projectos_status.py"
 

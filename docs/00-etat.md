@@ -26,7 +26,7 @@ Mis à jour le 2026-12-09.
 - ✅ n8n v2.44.5 en ligne en HTTPS, compte propriétaire créé
 - ✅ Sauvegarde n8n chiffrée vers le poste, restauration testée (clé vérifiée)
 - ✅ SonarQube en ligne, plugins Dart et Swift chargés → [09-sonarqube.md](09-sonarqube.md)
-- 🟡 Page de statut par le VPN prête, pas encore déployée → [10-page-statut.md](10-page-statut.md)
+- ✅ Page de statut par le VPN déployée (2026-12-09) → [10-page-statut.md](10-page-statut.md)
 
 ## Ce qui reste
 
@@ -81,6 +81,7 @@ Mis à jour le 2026-12-09.
 | 2026-11-20 | Guide générique « ajouter une application au cluster » écrit, avant SonarQube. Ressources mesurées : 8,2 Go de RAM disponibles, `vm.max_map_count` déjà suffisant. |
 | 2026-12-08 | Plugins SonarQube déployés sur le VPS (sauvegarde avant). Empreintes `OK`, `Deploy Flutter / 0.6.1` et `Deploy Swift/Objective-C … / 0.5.1` dans les logs, Pod prêt, RAM inchangée (~2 Go). CI Mobile (iOS, Android) fusionnée dans `main`. |
 | 2026-12-09 | Page de statut écrite (`status/`, rôle `status_page`) : services Plane, n8n, SonarQube, Grafana, Prometheus, node_exporter, K3s, WireGuard, Fail2ban, avec liens. Écoute sur `10.66.66.1:8080`, VPN seulement. Sondes vérifiées en lecture seule depuis le VPS (toutes en 200). 17 tests OK (Python 3.12 et 3.14), rendu bureau et mobile relu. Pas encore déployée. |
+| 2026-12-09 | Page de statut déployée par l'utilisateur : sondes HTTP OK, sondes systemd « inconnu ». Cause : `DynamicUser=yes` casse D-Bus. Corrigé : utilisateur système fixe (testé par `systemd-run` sur le VPS), sonde illisible affichée en gris. |
 | 2026-12-07 | Plugins SonarQube `sonar-flutter` 0.6.1 et `sonar-apple` 0.5.1 ajoutés à l'IaC (init container, SHA-256 vérifié). Testés en Docker local sur 26.9 : Dart (92 fichiers, couverture 94 %) et Swift (63 fichiers) analysés. Pas encore lancé sur le VPS. |
 | 2026-11-20 | SonarQube Community préparé : chart `2026.5.1004`, PostgreSQL `17.10`, secrets, déploiement, sauvegarde, test de restauration. Testé : `helm lint`/`template`, rendu Jinja, appli en Docker local (2,5 Gio de RAM, admin/admin remplacé). Pas encore lancé sur le VPS. |
 | 2026-10-31 | 1ʳᵉ sauvegarde Plane rapatriée (chiffrée). Test de restauration réussi : données identiques (2 utilisateurs, 1 projet, 7 tickets). Aucun fichier joint à ce moment-là. |

@@ -18,6 +18,15 @@
 - name: Installer la page de statut
   when: status_page_state == 'present'
   block:
+    - name: Créer l'utilisateur système de la page (sans shell ni dossier personnel)
+      ansible.builtin.user:
+        name: "{{ status_page_user }}"
+        system: true
+        shell: /usr/sbin/nologin
+        home: /nonexistent
+        create_home: false
+        password: "!"
+
     - name: Créer les dossiers de l'application et de la configuration
       ansible.builtin.file:
         path: "{{ item }}"
@@ -58,7 +67,7 @@
             import projectos_status as p; p.charger_config('{{ status_page_config_dir }}/config.json')
       changed_when: false
 
-    - name: Écrire l'unité systemd (utilisateur jetable, filtre IP)
+    - name: Écrire l'unité systemd (utilisateur sans droit, filtre IP)
       ansible.builtin.template:
         src: projectos-status.service.j2
         dest: "/etc/systemd/system/{{ status_page_service }}.service"
@@ -135,3 +144,8 @@
     - name: Recharger systemd
       ansible.builtin.systemd_service:
         daemon_reload: true
+
+    - name: Supprimer l'utilisateur système de la page
+      ansible.builtin.user:
+        name: "{{ status_page_user }}"
+        state: absent

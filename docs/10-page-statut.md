@@ -17,7 +17,7 @@ Elle s'adapte au téléphone.
 | Supervision | Prometheus, node_exporter | réponse locale (`127.0.0.1`) | non (locaux au serveur) |
 | Serveur | K3s, WireGuard, Fail2ban | `systemctl is-active` | non |
 
-États : **En ligne** (vert), **À surveiller** (orange : certificat à moins de 14 jours, réponse de plus de 3 s), **Hors service** (rouge).
+États : **En ligne** (vert), **À surveiller** (orange : certificat à moins de 14 jours, réponse de plus de 3 s), **Hors service** (rouge), **En attente** (gris : la vérification elle-même a échoué, le service n'est pas forcément en panne).
 Vérification toutes les 30 s, la page se recharge seule. Les certificats HTTPS affichent leurs jours restants.
 
 Pour ajouter un service : une entrée dans `status_page_services` (`infrastructure/ansible/roles/status_page/defaults/main.yml`), puis relancer le playbook.
@@ -31,7 +31,7 @@ Même modèle que Grafana (voir `docs/vpn.md` d'AegisOps) :
 | Écoute | sur `10.66.66.1:8080` seulement (interface `wg0`), jamais sur l'adresse publique |
 | UFW | port 8080 autorisé **sur `wg0` uniquement**, commentaire « Project OS status page via VPN » |
 | Application | refuse tout client hors de `127.0.0.0/8` et `10.66.66.0/24` (les Pods K3s, autorisés vers l'hôte par UFW, sont refusés) |
-| Service systemd | utilisateur jetable (`DynamicUser`), aucun droit, système en lecture seule, 96 Mo de RAM max, filtre IP propre |
+| Service systemd | utilisateur système `projectos-status` sans shell ni droit, système en lecture seule, 96 Mo de RAM max, filtre IP propre |
 | Page | aucun JavaScript, aucune ressource externe, en-têtes de sécurité (CSP stricte) |
 
 Le trafic est en HTTP simple : il passe déjà chiffré dans le tunnel WireGuard.
@@ -115,7 +115,8 @@ verify_firewall_accepted_external_comments:
 | L'assertion du playbook échoue sur `wg0` | VPN AegisOps absent ou adresse différente | Installer le VPN (`playbooks/vpn.yml` d'AegisOps) ou passer `-e status_page_listen_address=…` |
 | Le service ne démarre pas | wg0 pas encore monté, erreur de config | `sudo journalctl -u projectos-status -n 50` |
 | Plane, n8n ou SonarQube « Hors service » alors qu'ils marchent | sonde bloquée par le filtre IP | `sudo journalctl -u projectos-status` ; vérifier `IPAddressAllow` dans `systemctl cat projectos-status` |
-| Toutes les vérifications à la main | — | `sudo -u nobody python3 -I /opt/projectos-status/projectos_status.py --config /etc/projectos-status/config.json --check` |
+| K3s, WireGuard ou Fail2ban en gris, « État illisible » | `systemctl` ne joint pas D-Bus | Ne pas remettre `DynamicUser=yes` dans l'unité : il casse D-Bus |
+| Toutes les vérifications à la main | — | `sudo -u projectos-status python3 -I /opt/projectos-status/projectos_status.py --config /etc/projectos-status/config.json --check` |
 
 ## Retour arrière
 

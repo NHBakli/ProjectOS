@@ -13,8 +13,10 @@ ExecStart=/usr/bin/python3 -I {{ status_page_install_dir }}/projectos_status.py 
 Restart=on-failure
 RestartSec=5
 
-# Utilisateur jetable, sans aucun droit
-DynamicUser=yes
+# Utilisateur système sans droit. Pas de DynamicUser : D-Bus refuse alors systemctl
+# (« Transport endpoint is not connected »), constaté sur le VPS le 2026-12-09.
+User={{ status_page_user }}
+Group={{ status_page_user }}
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 AmbientCapabilities=

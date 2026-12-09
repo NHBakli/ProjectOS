@@ -45,7 +45,7 @@ Project OS sert à piloter **Flowly** : application de productivité gamifiée (
 | Sauvegardes | ✅ Plane et n8n chiffrées (gpg) vers le poste, restaurations testées. Lancement manuel. Dernières : 2026-11-02 (avant l'import ClickUp). |
 | Workflow Plane → GitHub | ✅ En service avec traduction DeepL. Test réel 2026-11-01 : `Frontend#48`, `Backend#34` OK. |
 | VPN + Grafana (projet **AegisOps**, `~/Desktop/Dev/AegisOps`) | WireGuard `wg0` `10.66.66.1/24`, split tunnel : les clients ne joignent que `10.66.66.1`. Grafana sur `10.66.66.1:3000`, Prometheus et node_exporter sur `127.0.0.1`. |
-| Page de statut (`docs/10-page-statut.md`) | 🟡 Prête le 2026-12-09, pas encore déployée. Service systemd sur `10.66.66.1:8080`, VPN seulement. Nom : `statut.10-66-66-1.sslip.io:8080` (sslip.io → IP VPN, HTTP seulement). |
+| Page de statut (`docs/10-page-statut.md`) | ✅ Déployée le 2026-12-09. Service systemd sur `10.66.66.1:8080`, VPN seulement. Nom : `statut.10-66-66-1.sslip.io:8080` (sslip.io → IP VPN, HTTP seulement). |
 
 Workflow Plane → GitHub (`docs/06-plane-github.md`) : label Plane `frontend`/`backend`/`mobile`/`devops` → dépôt + projet GitHub de Flowly-PBS, traduction DeepL, anti-doublon par lien dans le ticket. Les projets GitHub ont un auto-add (« already exists in this project » = succès). Dans le n8n de l'utilisateur, les nœuds ont un suffixe `1`.
 
@@ -134,6 +134,7 @@ Les déploiements passent par le **CRD `HelmChart` de K3s** (pas de Helm sur le 
 - La page `/god-mode/` de Plane et la première page de n8n donnent les droits admin au premier visiteur : créer les comptes tout de suite.
 - kind et K3s-dans-Docker échouent sur le poste : `fs.inotify.max_user_instances = 128` saturé (`Too many open files`). Tester une appli en Docker simple, ou demander à l'utilisateur de monter la limite.
 - Depuis l'hôte, une requête vers l'IP publique en 80/443 est redirigée (DNAT, `CNI-HOSTPORT-DNAT`) vers le Pod svclb en `10.42.x` : un filtre `IPAddressAllow` systemd doit sans doute inclure `10.42.0.0/16` (déduit de l’ordre des hooks, à confirmer au 1er déploiement). Les Pods joignent l'hôte (UFW « Project OS K3s ») : filtrer les clients dans l'application.
+- Service systemd qui appelle `systemctl` : pas de `DynamicUser=yes` (D-Bus répond `Transport endpoint is not connected`). Utilisateur système fixe.
 - Une nouvelle règle UFW doit être ajoutée à `verify_firewall_accepted_external_comments` dans `hardening-vars.yml` d'AegisOps, sinon son `verify` la signale.
 - SonarQube : le chart n'a pas de PostgreSQL ; `initSysctl` est privilégié (désactivé, l'hôte a déjà `vm.max_map_count`). Le Job admin attend SonarQube : `HelmChart.spec.timeout: 15m`.
 

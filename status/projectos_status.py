@@ -106,7 +106,10 @@ def verifier_systemd(check: dict, timeout: float) -> dict:
             capture_output=True, text=True, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"state": "unknown", "detail": type(exc).__name__}
-    etat = sortie.stdout.strip() or "inconnu"
+    etat = sortie.stdout.strip()
+    if not etat:  # systemctl n'a pas pu lire l'état : panne de la sonde, pas du service
+        message = (sortie.stderr.strip().splitlines() or ["sans message"])[-1]
+        return {"state": "unknown", "detail": f"État illisible : {message[:120]}"}
     if etat == "active":
         return {"state": "up", "detail": "Service actif"}
     if etat in ("activating", "reloading"):

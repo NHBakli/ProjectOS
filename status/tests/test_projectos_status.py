@@ -88,6 +88,14 @@ class TestVerifications(unittest.TestCase):
             self.assertEqual(r["state"], attendu, sortie)
             self.assertEqual(run.call_args.args[0], ["systemctl", "is-active", "--", "k3s"])
 
+    def test_systemd_illisible(self):
+        erreur = "Failed to retrieve unit state: Transport endpoint is not connected\n"
+        with mock.patch.object(ps.subprocess, "run",
+                               return_value=subprocess.CompletedProcess([], 1, "", erreur)):
+            r = ps.verifier({"id": "x", "check": {"type": "systemd", "unit": "k3s"}}, 2)
+        self.assertEqual(r["state"], "unknown")
+        self.assertIn("Transport endpoint", r["detail"])
+
     def test_sonde_cassee_isolee(self):
         with mock.patch.dict(ps.VERIFICATEURS, {"http": mock.Mock(side_effect=RuntimeError)}):
             r = ps.verifier({"id": "x", "check": {"type": "http", "url": "http://x/"}}, 2)

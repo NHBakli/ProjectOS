@@ -18,7 +18,7 @@ Tout s'installe depuis ton poste avec **Ansible**. Rien ne se modifie à la main
 | n8n | ✅ En ligne (v2.44.5), compte propriétaire créé |
 | Sauvegardes | ✅ Plane et n8n, restaurations testées. Copie hors poste et automatisation à faire. |
 | Workflow Plane → GitHub | ✅ En service, avec traduction FR → EN (DeepL) |
-| Page de statut (VPN) | Prête, pas encore déployée : <http://statut.10-66-66-1.sslip.io:8080> |
+| Page de statut (VPN) | ✅ En ligne : <http://statut.10-66-66-1.sslip.io:8080> |
 
 Détails et historique : [docs/00-etat.md](docs/00-etat.md).
 

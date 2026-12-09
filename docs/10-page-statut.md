@@ -1,7 +1,9 @@
 # 10. Page de statut (VPN seulement)
 
 Une page qui montre si chaque service répond, avec le lien pour l'ouvrir.
-Adresse : **<http://10.66.66.1:8080>**, joignable **seulement avec le VPN WireGuard** d'AegisOps.
+Adresse : **<http://statut.10-66-66-1.sslip.io:8080>** (ou <http://10.66.66.1:8080>), joignable **seulement avec le VPN WireGuard** d'AegisOps.
+
+Le nom vient de sslip.io, gratuit comme pour Plane et n8n : `10-66-66-1.sslip.io` renvoie l'adresse VPN `10.66.66.1`. Sans VPN, le nom ne mène nulle part. Pas de HTTPS : Let's Encrypt ne peut pas joindre une adresse privée (le tunnel chiffre déjà tout).
 Elle s'adapte au téléphone.
 
 ## Ce qui est affiché
@@ -69,7 +71,7 @@ ansible-playbook -i ~/.config/projectos/hosts.yml \
 
 Même commande sans `--check --diff`.
 
-**Attendu :** `failed=0` et la tâche « Vérifier que la page répond sur l'adresse VPN » en `ok`.
+**Attendu :** `failed=0`, la tâche « Vérifier que la page répond sur l'adresse VPN » en `ok`, puis `Page de statut (VPN connecté) : http://statut.10-66-66-1.sslip.io:8080/`.
 
 **3. Vérifier l'idempotence**
 
@@ -79,7 +81,7 @@ Relancer la commande de l'étape 2.
 
 **4. Ouvrir la page**
 
-VPN connecté, ouvrir <http://10.66.66.1:8080> sur le PC ou le téléphone.
+VPN connecté, ouvrir <http://statut.10-66-66-1.sslip.io:8080> sur le PC ou le téléphone.
 
 **Attendu :** les services en vert.
 
@@ -109,6 +111,7 @@ verify_firewall_accepted_external_comments:
 | Symptôme | Cause probable | Solution |
 |---|---|---|
 | La page ne s'ouvre pas | VPN non connecté | Vérifier que <http://10.66.66.1:3000> (Grafana) s'ouvre. Sinon, voir le VPN. |
+| Le nom ne s'ouvre pas, l'adresse <http://10.66.66.1:8080> oui | Ta box ou ton DNS bloque les noms publics qui pointent vers une adresse privée (« protection DNS rebinding ») | Utiliser l'adresse IP, ou un autre DNS (ex. 1.1.1.1) |
 | L'assertion du playbook échoue sur `wg0` | VPN AegisOps absent ou adresse différente | Installer le VPN (`playbooks/vpn.yml` d'AegisOps) ou passer `-e status_page_listen_address=…` |
 | Le service ne démarre pas | wg0 pas encore monté, erreur de config | `sudo journalctl -u projectos-status -n 50` |
 | Plane, n8n ou SonarQube « Hors service » alors qu'ils marchent | sonde bloquée par le filtre IP | `sudo journalctl -u projectos-status` ; vérifier `IPAddressAllow` dans `systemctl cat projectos-status` |

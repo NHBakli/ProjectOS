@@ -99,6 +99,10 @@
       until: status_page_health.status == 200
       changed_when: false
 
+    - name: Afficher l'adresse de la page
+      ansible.builtin.debug:
+        msg: "Page de statut (VPN connecté) : http://{{ status_page_hostname }}:{{ status_page_listen_port }}/"
+
 - name: Retirer la page de statut
   when: status_page_state == 'absent'
   block:

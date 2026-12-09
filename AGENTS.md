@@ -45,7 +45,7 @@ Project OS sert à piloter **Flowly** : application de productivité gamifiée (
 | Sauvegardes | ✅ Plane et n8n chiffrées (gpg) vers le poste, restaurations testées. Lancement manuel. Dernières : 2026-11-02 (avant l'import ClickUp). |
 | Workflow Plane → GitHub | ✅ En service avec traduction DeepL. Test réel 2026-11-01 : `Frontend#48`, `Backend#34` OK. |
 | VPN + Grafana (projet **AegisOps**, `~/Desktop/Dev/AegisOps`) | WireGuard `wg0` `10.66.66.1/24`, split tunnel : les clients ne joignent que `10.66.66.1`. Grafana sur `10.66.66.1:3000`, Prometheus et node_exporter sur `127.0.0.1`. |
-| Page de statut (`docs/10-page-statut.md`) | 🟡 Prête le 2026-12-09, pas encore déployée. Service systemd sur `10.66.66.1:8080`, VPN seulement. |
+| Page de statut (`docs/10-page-statut.md`) | 🟡 Prête le 2026-12-09, pas encore déployée. Service systemd sur `10.66.66.1:8080`, VPN seulement. Nom : `statut.10-66-66-1.sslip.io:8080` (sslip.io → IP VPN, HTTP seulement). |
 
 Workflow Plane → GitHub (`docs/06-plane-github.md`) : label Plane `frontend`/`backend`/`mobile`/`devops` → dépôt + projet GitHub de Flowly-PBS, traduction DeepL, anti-doublon par lien dans le ticket. Les projets GitHub ont un auto-add (« already exists in this project » = succès). Dans le n8n de l'utilisateur, les nœuds ont un suffixe `1`.
 

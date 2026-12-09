@@ -11,6 +11,9 @@ status_page_vpn_interface: wg0
 status_page_listen_address: 10.66.66.1
 status_page_vpn_network: 10.66.66.0/24
 status_page_listen_port: 8080
+# Nom gratuit sslip.io qui pointe vers l'adresse VPN (10-66-66-1.sslip.io → 10.66.66.1) :
+# il ne marche donc qu'avec le VPN. Pas de HTTPS : Let's Encrypt ne joint pas une adresse privée.
+status_page_hostname: "statut.{{ status_page_listen_address | replace('.', '-') }}.sslip.io"
 # Réseau des Pods K3s : depuis l'hôte, les sondes HTTPS de Plane, n8n et SonarQube
 # sont redirigées (DNAT) vers le Pod svclb de Traefik. Autorisé en sortie seulement :
 # l'application refuse tout client hors de status_page_allowed_clients.
